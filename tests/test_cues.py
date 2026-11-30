@@ -90,6 +90,23 @@ def test_real_charge_still_fires_after_boundary():
     assert "payment_request" in ids(extract_cues(text))
 
 
+def test_contrastive_only_does_not_suppress_real_charge():
+    # "No X, only Y" admits Y: the negation governs X, not the charge after it.
+    text = "No registration fee, only a processing fee to activate your account."
+    assert "payment_request" in ids(extract_cues(text))
+
+
+def test_contrastive_but_does_not_suppress_real_charge():
+    text = "No charges but a small processing fee applies before you start."
+    assert "payment_request" in ids(extract_cues(text))
+
+
+def test_reassurance_after_but_still_suppressed():
+    # The negation word nearest the cue still governs it past an earlier "but".
+    text = "No hidden fees, but also no processing fee at any stage."
+    assert "payment_request" not in ids(extract_cues(text))
+
+
 def test_case_insensitive():
     assert "chat_app_contact" in ids(extract_cues("WHATSAPP only interviews"))
     assert "free_email" in ids(extract_cues("write to HR@GMAIL.COM"))

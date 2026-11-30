@@ -113,7 +113,9 @@ CUES = [
 
 NEGATION_RE = re.compile(
     r"(never|no|not|don't|do not|doesn't|does not|without|free of|won't|will not|"
-    r"none|zero|refuse|decline|avoid)\b[^.!?\n]{0,30}$",
+    # the gap must not cross a sentence end or a contrastive turn ("no X, only Y"
+    # / "no X but Y" admits Y, so the negation does not govern it)
+    r"none|zero|refuse|decline|avoid)\b(?:(?!, only\b| but\b)[^.!?\n]){0,30}$",
     re.IGNORECASE,
 )
 
