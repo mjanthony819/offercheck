@@ -23,8 +23,23 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 MODEL = joblib.load(os.path.join(BASE, "..", "model", "model.joblib"))
 
 MIN_CHARS = 120  # below this we abstain: not enough text to screen
+MAX_CHARS = 50_000  # above this we refuse: generous for a real listing, stops abuse
 
 app = FastAPI(title="OfferCheck", docs_url=None, redoc_url=None)
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    resp = await call_next(request)
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "connect-src 'self'; frame-ancestors 'none'"
+    )
+    return resp
 
 
 class ScreenRequest(BaseModel):
@@ -74,6 +89,16 @@ CHECKLIST = [
 
 @app.post("/api/screen")
 def screen(req: ScreenRequest):
+    if len(req.text or "") > MAX_CHARS:
+        return JSONResponse(
+            status_code=413,
+            content={
+                "verdict": "too_long",
+                "label": "Listing text is too long",
+                "detail": f"Paste the listing itself, not the whole page. The limit is {MAX_CHARS:,} characters.",
+                "cues": [], "checklist": CHECKLIST, "signals": None,
+            },
+        )
     text = (req.text or "").strip()
     plain = re.sub(r"\s+", " ", text)
     if len(plain) < MIN_CHARS:
