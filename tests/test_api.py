@@ -110,3 +110,21 @@ if __name__ == "__main__":
             fn()
             print("ok", name)
     print("api contract OK: abstain + bands + schema + no-safe-verdict invariant")
+
+
+def test_oversized_text_refused():
+    r = client.post("/api/screen", json={"text": "x" * (main.MAX_CHARS + 1)})
+    assert r.status_code == 413
+    assert r.json()["verdict"] == "too_long"
+    # exactly at the limit still processes normally
+    ok = client.post("/api/screen", json={"text": "x" * main.MAX_CHARS})
+    assert ok.status_code == 200
+
+
+def test_security_headers_on_all_responses():
+    for r in (client.get("/"), client.get("/api/health"),
+              client.post("/api/screen", json={"text": CLEAN})):
+        assert r.headers["X-Content-Type-Options"] == "nosniff"
+        assert r.headers["X-Frame-Options"] == "DENY"
+        assert r.headers["Referrer-Policy"] == "no-referrer"
+        assert "default-src 'self'" in r.headers["Content-Security-Policy"]
